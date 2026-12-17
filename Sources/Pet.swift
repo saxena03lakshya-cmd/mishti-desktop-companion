@@ -101,7 +101,8 @@ final class Pet {
     func clicked() {
         stateTime = 0
         if state == .sleep || state == .hiding || isPeeking { comeOut() }
-        if chat.visible { chat.close() } else { openChat() }
+        // A chat that lost the keyboard (text left in it) gets it back instead of closing
+        if chat.visible && chat.focused { chat.close() } else { openChat() }
     }
     func openChat() {
         if !present { come(); return }
@@ -345,11 +346,17 @@ final class Pet {
         support = s; lastRect = .zero; velocity = .zero; pose.squash = 0.72; enter(.idle); nextAct = .random(in: 5...10)
     }
 
+    /// True when the cursor is on her (or within a few points of her), tested against the real 3D model,
+    /// so clicks on her hair, hem and hands are never lost to the window behind her.
+    private static let hitOptions: [SCNHitTestOption: Any] = [.searchMode: SCNHitTestSearchMode.any.rawValue, .ignoreHiddenNodes: true]
     private func hit(_ m: CGPoint) -> Bool {
         if let e = clipEdge, clipRight ? m.x < e : m.x > e { return false }
-        let y = (m.y - pos.y) / unit + CGFloat(sink), x = abs(m.x - pos.x) / unit
-        if m.y < pos.y { return false }
-        return y > 0.95 ? pow(x / 0.74, 2) + pow((y - 1.32) / 0.72, 2) < 1 : y > 0 && x < 0.5
+        let f = panel.frame
+        guard f.insetBy(dx: -6, dy: -6).contains(m) else { return false }
+        let p = CGPoint(x: m.x - f.minX, y: m.y - f.minY), r: CGFloat = 5
+        for o in [CGPoint.zero, CGPoint(x: r, y: 0), CGPoint(x: -r, y: 0), CGPoint(x: 0, y: r), CGPoint(x: 0, y: -r)]
+        where !view.hitTest(CGPoint(x: p.x + o.x, y: p.y + o.y), options: Self.hitOptions).isEmpty { return true }
+        return false
     }
 
     private func move(_ w: NSWindow, _ p: NSPoint) {
