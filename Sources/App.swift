@@ -104,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
     @objc func togglePet() { pet.toggle() }
     @objc func setShortcut(_ i: NSMenuItem) { shortcut = i.representedObject as! Int }
-    @objc func talk() { if !pet.chat.visible { pet.openChat() } }
+    @objc func talk() { if !(pet.chat.visible && pet.chat.focused) { pet.openChat() } }
     @objc func setSize(_ i: NSMenuItem) { pet.scale = i.representedObject as! Double }
     @objc func setBrain(_ i: NSMenuItem) { brain.mode = BrainMode(rawValue: i.representedObject as! String)!; brain.reset() }
     @objc func toggleLighter() { brain.lighter.toggle() }

@@ -63,6 +63,7 @@ final class ChatBar: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     var onSend: ((String) -> Void)?
     var onClose: (() -> Void)?
     private(set) var visible = false
+    private var tookFocus = false
 
     override init() {
         super.init()
@@ -84,8 +85,20 @@ final class ChatBar: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         send.contentTintColor = .white; send.target = self; send.action = #selector(submit)
         pill.addSubview(field); pill.addSubview(send); c.addSubview(pill)
     }
-    func open() { visible = true; panel.orderFrontRegardless(); panel.makeKey(); panel.makeFirstResponder(field) }
-    func close() { guard visible else { return }; visible = false; panel.orderOut(nil); onClose?() }
+    var focused: Bool { panel.isKeyWindow }
+    func open() {
+        visible = true; panel.orderFrontRegardless(); panel.makeKey(); panel.makeFirstResponder(field)
+        // If macOS didn't hand over the keyboard, take it properly so typing always lands here
+        DispatchQueue.main.async { [self] in
+            guard visible, !panel.isKeyWindow else { return }
+            tookFocus = true; NSApp.activate(); panel.makeKeyAndOrderFront(nil); panel.makeFirstResponder(field)
+        }
+    }
+    func close() {
+        guard visible else { return }
+        visible = false; panel.orderOut(nil); onClose?()
+        if tookFocus { tookFocus = false; NSApp.deactivate() }   // give the keyboard back to the app you were in
+    }
     @objc private func submit() {
         let t = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
